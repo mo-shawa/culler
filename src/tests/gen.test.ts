@@ -1,71 +1,34 @@
 import culler from '../index'
 
-const rgbaPattern =
-  /^rgba\((\d{1,3}),\s*(\d{1,3}),\s*(\d{1,3}),\s*(\d*(?:\.\d+)?)\)$/
+const rgbaPattern = /^rgba\((\d{1,3}),\s*(\d{1,3}),\s*(\d{1,3}),\s*(\d*(?:\.\d+)?)\)$/
 
 const rgbPattern = /^rgb\((\d{1,3}),\s*(\d{1,3}),\s*(\d{1,3})\)$/
 
-const hexPattern = /^#([A-Fa-f0-9]{6}|[A-Fa-f0-9]{8})$/
+it('defaults to RGBA', () => {
+  expect(culler.gen()).toMatch(rgbaPattern)
+})
 
-describe('gen', () => {
-  describe('no options', () => {
-    it('should return random valid rgba string', () => {
-      const sut = culler.gen
+it('generates the requested CSS format', () => {
+  expect(culler.gen({ type: 'rgb' })).toMatch(rgbPattern)
+  expect(culler.gen({ type: 'rgba' })).toMatch(rgbaPattern)
+  expect(culler.gen({ type: 'hex' })).toMatch(/^#[a-f0-9]{8}$/)
+  expect(culler.gen({ type: 'hex', alpha: false })).toMatch(/^#[a-f0-9]{6}$/)
+})
 
-      const actual = sut()
+it('keeps explicit values, including fully transparent black', () => {
+  expect(culler.gen({ r: 255, g: 255, b: 255, a: 0.5 })).toBe('rgba(255, 255, 255, 0.5)')
+  expect(culler.gen({ type: 'hex', r: 0, g: 0, b: 0, a: 0 })).toBe('#00000000')
+})
 
-      expect(actual).toMatch(rgbaPattern)
-    })
-  })
-
-  describe('given {type:"hex"}', () => {
-    it('should return random valid hex string', () => {
-      const sut = culler.gen
-
-      const actual = sut({ type: 'hex' })
-
-      expect(actual).toMatch(hexPattern)
-    })
-  })
-
-  describe('given {type:"rgb"}', () => {
-    it('should return random valid rgb string', () => {
-      const sut = culler.gen
-
-      const actual = sut({ type: 'rgb' })
-
-      expect(actual).toMatch(rgbPattern)
-    })
-  })
-
-  describe('given {type:"rgba"}', () => {
-    it('should return random valid rgba string', () => {
-      const sut = culler.gen
-
-      const actual = sut({ type: 'rgba' })
-
-      expect(actual).toMatch(rgbaPattern)
-    })
-  })
-
-  describe('given {type:"hex", alpha:false}', () => {
-    it('should return random valid hex string', () => {
-      const sut = culler.gen
-
-      const actual = sut({ type: 'hex', alpha: false })
-
-      expect(actual).toMatch(hexPattern)
-      expect(actual).not.toMatch(/#.{8}/)
-    })
-  })
-
-  describe("given exact values for 'r', 'g', 'b', 'a'", () => {
-    it('should return rgba string with exact values', () => {
-      const sut = culler.gen
-
-      const actual = sut({ r: 255, g: 255, b: 255, a: 0.5 })
-
-      expect(actual).toBe('rgba(255, 255, 255, 0.5)')
-    })
-  })
+it('can reach both ends of a channel range and holds fixed channels constant', () => {
+  const random = jest.spyOn(Math, 'random')
+  try {
+    const options = { minR: 8, maxR: 9, b: 0, type: 'rgb' } as const
+    random.mockReturnValue(0)
+    expect(culler.gen(options)).toBe('rgb(8, 0, 0)')
+    random.mockReturnValue(1 - Number.EPSILON)
+    expect(culler.gen(options)).toBe('rgb(9, 255, 0)')
+  } finally {
+    random.mockRestore()
+  }
 })
